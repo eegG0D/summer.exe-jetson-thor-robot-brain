@@ -1,0 +1,58 @@
+# systemd unit: robot brain WITH hardware upgrades.
+#
+# Extends the base robot-brain.service from the Jetson Thor guide (guide 09).
+# Differences vs. the base unit:
+#   * adds device dependencies (waits for USB cameras/mics to settle)
+#   * puts the upgrade src/ on PYTHONPATH so robot_upgrades imports work
+#   * exports the arm-switch GPIO env so flight_authorization.py can read it
+#   * grants access to the needed device groups (audio, video, i2c, dialout, gpio)
+#
+# Install:
+#   sudo cp robot-brain-upgraded.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now robot-brain-upgraded.service
+#   journalctl -u robot-brain-upgraded.service -f
+#
+# Make sure the service user is in the device groups:
+#   sudo usermod -aG audio,video,i2c,dialout,gpio YOUR_USER
+
+[Unit]
+Description=Robot brain (with ZED/ReSpeaker/servos/mobility upgrades)
+After=robot-llm.service sound.target dev-ttyUSB0.device
+Requires=robot-llm.service
+# Wait for the LLM AND give USB devices a moment to enumerate on boot.
+Wants=systemd-udev-settle.service
+After=systemd-udev-settle.service
+
+[Service]
+Type=simple
+User=YOUR_USER
+WorkingDirectory=/home/YOUR_USER/robot
+
+# Base brain config (API key, model, voice, etc.) -- see guide 09/10.
+EnvironmentFile=/etc/robot/robot.env
+# Upgrade modules live in robot-brain-upgrades/src; expose them to Python.
+Environment=PYTHONPATH=/home/YOUR_USER/robot-brain-upgrades/src
+# Flight-authorization arm switch GPIO (board-numbering pin); RC channel.
+Environment=ROBOT_ARM_GPIO=15
+Environment=ROBOT_ARM_RC_CHANNEL=6
+
+# Wait for the LLM server to be ready before starting (avoids a crash loop
+# while the model loads). Mirrors the base unit's readiness probe.
+ExecStartPre=/bin/bash -c 'until curl -sf -H "Authorization: Bearer $ROBOT_LLM_KEY" $ROBOT_LLM_URL/models >/dev/null; do sleep 2; done'
+
+ExecStart=/usr/bin/python3 /home/YOUR_USER/robot/robot_brain.py
+
+Restart=always
+RestartSec=3
+
+# Device access. Audio (ReSpeaker/speaker), video (ZED), i2c (servos),
+# dialout (balance MCU / FC serial). SupplementaryGroups requires the user
+# to already be a member (see usermod above) on most setups.
+SupplementaryGroups=audio video i2c dialout gpio
+
+# Give the GPU/USB stack time on a clean boot.
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

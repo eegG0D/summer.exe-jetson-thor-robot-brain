@@ -1,0 +1,35 @@
+# Python dependencies for the robot brain upgrades.
+# Install ONLY what your hardware needs -- robot_upgrades.py skips missing devices.
+#
+#   pip3 install -r requirements.txt
+#
+# NOT pip-installable (handled separately):
+#   * pyzed      -> install the ZED SDK for your JetPack, then:
+#                     python3 /usr/local/zed/get_python_api.py
+#   * tuning.py  -> from github.com/respeaker/usb_4_mic_array (put on PYTHONPATH)
+#   * rclpy      -> provided by the ROS 2 apt install, not pip
+#   * Jetson.GPIO/gpiod -> see notes below for flight_authorized() GPIO reads
+
+# --- base brain (from the Jetson Thor guide) ---
+openai>=1.0
+
+# --- vision: ZED 2i ---
+# pyzed is installed via the ZED SDK (see note above), but it needs:
+cython
+numpy
+
+# --- hearing: ReSpeaker Mic Array v2.0 (DOA / DSP tuning) ---
+pyusb
+
+# --- limbs: X08H servos via PCA9685 ---
+adafruit-circuitpython-servokit
+
+# --- air mobility: PX4 X500 v2 ---
+mavsdk
+
+# --- ground mobility: self-balancing base ---
+pyserial
+
+# --- flight authorization / e-stop GPIO reads on Jetson (choose one) ---
+# Jetson.GPIO          # NVIDIA's RPi.GPIO-compatible library for Jetson
+# gpiod                # libgpiod Python bindings (modern, preferred on newer kernels)

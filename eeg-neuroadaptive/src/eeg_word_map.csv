@@ -1,0 +1,13 @@
+# mode: features ; match: nearest ; quantize_bins: 4
+# Illustrative per-user dictionary. Features f0..f4 are normalized band powers
+# in band order: delta, theta, alpha, beta, gamma (see eeg_stream.BANDS).
+# THIS IS SAMPLE DATA -- replace by recording your own with --calibrate.
+# Exact-match on raw EEG does NOT work; these are coarse feature vectors used
+# with nearest-neighbor matching + a confidence threshold (see guide 03).
+word,f0,f1,f2,f3,f4
+yes,0.10,0.12,0.18,0.45,0.15
+no,0.12,0.40,0.15,0.20,0.13
+hello,0.20,0.18,0.30,0.22,0.10
+stop,0.30,0.35,0.10,0.15,0.10
+help,0.15,0.25,0.35,0.15,0.10
+rest,0.40,0.30,0.18,0.08,0.04

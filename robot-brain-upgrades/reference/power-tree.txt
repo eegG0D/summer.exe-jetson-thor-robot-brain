@@ -1,0 +1,82 @@
+================================================================================
+ ROBOT POWER TREE & WIRING DIAGRAM  (Jetson Thor robot brain + upgrades)
+ See safety.md before connecting anything. Common ground is mandatory.
+================================================================================
+
+LEGEND:  ──  power/signal wire     [ ]  component     (X)  protection/regulation
+
+
+                         ┌──────────────────────────────┐
+                         │   MAIN BATTERY  (e.g. 6S LiPo) │
+                         │   + BMS  + MAIN FUSE  + E-STOP │  <-- physical kill
+                         └───────────────┬──────────────┘      cuts motor power
+                                         │  raw battery V (e.g. ~22V)
+        ┌────────────────┬───────────────┼───────────────┬────────────────┐
+        │                │               │               │                │
+        ▼                ▼               ▼               ▼                ▼
+  (DC-DC 19V)      (BEC 5-6V)     (motor voltage)   (DC-DC 5V)      (raw to ESCs/
+   CLEAN RAIL       SERVO RAIL     DRIVE RAIL        MCU RAIL         FC power mod)
+        │                │               │               │                │
+        ▼                ▼               ▼               ▼                ▼
+  [ JETSON THOR ]   [ PCA9685 V+ ]  [ motor driver/  [ balance MCU ] [ Flight Ctrl
+   (the brain)       │               ESC / ODrive ]   (Teensy/STM32)   power module ]
+        │            ▼                    │                                  │
+        │       servo PWM out             ▼                                  ▼
+        │       ├─[ X08H servo 0 ]   [ drive motor L ]                 [ PX4 FC + GPS ]
+        │       ├─[ X08H servo 1 ]   [ drive motor R ]                       │
+        │       └─[ X08H servo 2 ]        ▲                                  │
+        │                                 │ encoders                         │
+        │                                 └──────────► back to balance MCU   │
+        │                                                                    │
+   USB / I2C / UART from Thor:                                               │
+        ├── USB3 ─────────────────────────────────────────► [ ZED 2i camera ]
+        ├── USB2 ─────────────────────────────────────────► [ ReSpeaker v2.0 ]
+        ├── USB / 3.5mm ──────────────────────────────────► [ Speaker (TTS) ]
+        ├── I2C (SDA/SCL + 3.3V logic) ───────────────────► [ PCA9685 ]
+        ├── UART/USB (MAVLink 921600) ────────────────────► [ PX4 Flight Ctrl ]
+        └── USB/serial (115200) ──────────────────────────► [ balance MCU ]
+
+================================================================================
+ GROUNDING  (the #1 thing people get wrong)
+================================================================================
+  ALL grounds tie together at a common point:
+
+     Thor GND ─┬─ PCA9685 GND ─┬─ servo-supply GND ─┬─ motor-driver GND ─┬─ MCU GND
+               └───────────────┴───────────────────┴────────────────────┘
+                              (single common ground)
+
+  Without common ground, PWM/serial signals are not understood and servos
+  twitch or ignore commands.
+
+================================================================================
+ CRITICAL RULES
+================================================================================
+  1. SERVOS get their OWN 5-6V supply (BEC). NEVER off the Thor's 5V rail.
+     - Size the BEC to the SUM of servo stall currents (~0.5-1A each) + margin.
+     - PCA9685: V+  = servo supply ;  VCC = 3.3V logic from Thor.
+
+  2. THE COMPUTER gets its OWN clean, regulated rail (e.g. 19V DC-DC).
+     - Motors/servos create current spikes that brown out and crash the Thor
+       if shared. Keep them on separate rails.
+
+  3. DRIVE MOTORS / ESCs run at their own voltage straight off a fused branch.
+
+  4. FUSE every branch. Add a BMS for Li-ion/LiPo.
+
+  5. E-STOP cuts MOTOR/SERVO power directly, with NO software in the path.
+     - Drone: also the RC transmitter kill switch (always bound & live).
+     - Base:  switch on the motor rail.
+
+  6. STRAIN-RELIEVE all USB/serial cables -- a moving robot flexes them loose.
+
+================================================================================
+ PER-RAIL SIZING CHECKLIST
+================================================================================
+  Thor rail .......... budget tens of watts; must hold during LLM+GPU bursts
+  Servo rail (BEC) ... sum of servo stall currents + margin
+  Drive rail ......... per ESC/motor spec (the largest draw on the robot)
+  MCU rail ........... small (a few hundred mA)
+  USB peripherals .... ZED ~0.9A, ReSpeaker ~0.5A, speaker varies
+                       -> use a POWERED USB3 hub if host ports can't supply it
+                          (but keep the ZED on a DIRECT USB3 port for bandwidth)
+================================================================================
